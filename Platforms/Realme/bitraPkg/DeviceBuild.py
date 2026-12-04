@@ -29,9 +29,10 @@ class CommonPlatform ():
     TargetsSupported = ("DEBUG", "RELEASE")
     Scopes = ('bitra', 'gcc_aarch64_linux', 'edk2-build')
     WorkspaceRoot = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    # The UniXNU checkout that supplies UniXNUPkg and DarwinBootPkg. Next to this tree by
-    # default; UNIXNU_SOURCE overrides it (the unixnu firmware step passes the assembled tree).
-    UNIXNU_ROOT = os.environ.get("UNIXNU_SOURCE") or os.path.join(WorkspaceRoot, "..", "UniXNU")
+    # UniXNUPkg (boot manager, DXE, payload block device) and DarwinBootPkg (the XNU
+    # loader) are checked into this repository at its root, so the firmware tree builds
+    # without the UniXNU checkout. They are copies of UniXNU/package/UniXNUPkg and
+    # UniXNU/drivers/DarwinBoot/DarwinBootPkg at UniXNU bd22fb3; see README.md.
     PackagesPath = (
         "Platforms/Realme",
         "Common/Mu",
@@ -42,12 +43,8 @@ class CommonPlatform ():
         "Silicium-ACPI",
         "Silicium-ACPI/Platforms/Realme",
         "Silicium-ACPI/Silicon/Qualcomm",
-        # UniXNU's firmware side: UniXNUPkg (boot manager, DXE, payload block device,
-        # AdvancedLogDxe) and DarwinBootPkg (the XNU loader). They live in the UniXNU
-        # checkout, which board.toml [package] unixnu points at; the environment variable
-        # UNIXNU_SOURCE lets a build use another tree (unixnu passes it).
-        os.path.join(UNIXNU_ROOT, "package"),
-        os.path.join(UNIXNU_ROOT, "drivers", "DarwinBoot")
+        "UniXNUPkg",
+        "DarwinBootPkg",
     )
 
 # ####################################################################################### #
@@ -66,11 +63,9 @@ class SettingsManager (UpdateSettingsManager, SetupSettingsManager, PrEvalSettin
 
     def GetRequiredSubmodules (self):
         return [
-            RequiredSubmodule ("Binaries", True),
             RequiredSubmodule ("Common/Mu", True),
             RequiredSubmodule ("Common/Mu_OEM_Sample", True),
             RequiredSubmodule ("Mu_Basecore", True),
-            RequiredSubmodule ("Silicium-ACPI", True),
             RequiredSubmodule ("Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl", True)
         ]
 

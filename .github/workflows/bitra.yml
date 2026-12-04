@@ -1,0 +1,54 @@
+name: Build bitra UEFI
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - 'Binaries/bitra/**'
+      - 'Common/**'
+      - 'DarwinBootPkg/**'
+      - 'Mu_Basecore'
+      - 'Platforms/Realme/**'
+      - 'Resources/**'
+      - 'Silicon/**'
+      - 'Silicium-ACPI/**'
+      - 'UniXNUPkg/**'
+  pull_request:
+    paths:
+      - 'Binaries/bitra/**'
+      - 'Common/**'
+      - 'DarwinBootPkg/**'
+      - 'Mu_Basecore'
+      - 'Platforms/Realme/**'
+      - 'Resources/**'
+      - 'Silicon/**'
+      - 'Silicium-ACPI/**'
+      - 'UniXNUPkg/**'
+  workflow_dispatch:
+
+env:
+  CI_BUILD: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: bash ./setup_env.sh -p apt
+
+      - name: Build bitra (DEBUG)
+        run: ./build_uefi.py -d bitra -r DEBUG -c
+
+      - name: Check the firmware volume size
+        run: test "$(stat -c%s Build/bitraPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd)" = 3145728
+
+      - name: Upload the firmware volume
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitra-fd
+          path: Build/bitraPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd
+          compression-level: 9

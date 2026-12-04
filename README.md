@@ -1,36 +1,81 @@
-# Project Silicium UEFI for ARM64-Based Devices
+# UEFI firmware for the realme GT Neo2 (`bitra`)
 
-<!-- ![Banner](https://github.com/Project-Silicium/Mu-Silicium/blob/main/Resources/Pictures/Banner.png) -->
+Board firmware for **realme GT Neo2** (`bitra`, `RMX3370` / `RE5473` / `RE879AL1`),
+SoC **SM8250-AC** (Snapdragon 870), built for the UniXNU port of iOS 16.5.
 
-## Description
+This repository is a **board-owned firmware tree**, not a fork of Mu-Silicium: it carries one
+imported snapshot of the upstream tree we build with, and then only commits that describe this
+board. That keeps the history small and the diff readable; the upstream project and its history
+stay where they belong.
 
-This Project focuses on Making ARM-Based Devices Boot Operating Systems like Windows or Linux using Custom UEFI Firmware.
+## Provenance
 
-## Resources
+| Piece | Source | Pin |
+| --- | --- | --- |
+| Mu-Silicium tree | [Project-Silicium/Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium) | `v4.1-30` (imported at `27c8ff61`, the last commit of the previous firmware tree) |
+| `UniXNUPkg`, `DarwinBootPkg` | [UniXNU/UniXNU](https://github.com/UniXNU/UniXNU) | `bd22fb3` (`package/UniXNUPkg`, `drivers/DarwinBoot/DarwinBootPkg`) |
+| `Binaries/bitra` | [Project-Silicium/Device-Binaries](https://github.com/Project-Silicium/Device-Binaries) | imported snapshot |
+| `Silicium-ACPI` | [Project-Silicium/Silicium-ACPI](https://github.com/Project-Silicium/Silicium-ACPI) | imported files, no submodule |
 
-- [Status](Status.md)
-- [Building](Building.md)
-- [Guides](https://github.com/Project-Silicium/Guides/blob/main/README.md)
-- [Discord Server](https://discord.gg/Dx2QgMx7Sv)
+The board package is `Platforms/Realme/bitraPkg`, the build description is
+`Resources/Configs/bitra.toml`, and the device tree is `Resources/DTBs/bitra.dtb`.
 
-## Frequently asked Questions
+The device-side record (kernel configuration, storage, boot chain, evidence) lives in
+[mybear123/UniXNU_Bitra_realme_GT_Neo2](https://github.com/mybear123/UniXNU_Bitra_realme_GT_Neo2).
 
-### **Is my Device Supported in this Project?**
-- To Check if your Device is Supported, Take a Look at the Status Page Referenced in the Section Above.
+## What this tree changes against upstream
 
-### **What do I do if my Device isn't Supported in this Project?**
-- We made some Guides that Explain How to Port your Device that are Referenced in the Section Above.
+- `Platforms/Realme/bitraPkg` — the board platform, its DSC/FDF, memory map and UEFI defines
+  (`ENABLE_SECUREBOOT 0`, `DEVICE_MODEL 2`, `SHIP_MODE FALSE`).
+- `UniXNUPkg`, `DarwinBootPkg` — the UniXNU firmware side is checked in at this tree's root and
+  reached through `PackagesPath`; no external UniXNU checkout is needed to build the firmware.
+- `Binaries/bitra` only. The other vendors' prebuilt blobs are not carried; this tree builds
+  `bitra` alone.
+- `Resources/MuPatches` and `Resources/Configs/bitra.toml` as the board needs them.
+
+## Build
+
+```sh
+bash ./setup_env.sh -p apt          # Debian/Ubuntu host, one time
+./build_uefi.py -d bitra -r DEBUG -c
+```
+
+Output: `Build/bitraPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd` (must be exactly 3,145,728 bytes;
+the FD window is `0x9FC00000 + 0x300000`).
+
+With a UniXNU checkout, the same build is driven by the device repository:
+
+```sh
+./unixnu build firmware -D ../UniXNU-bitra --uefi ../UEFI_Bitra_1
+```
+
+The CLANGPDB backend needs a matched LLVM: an Apple clang 24 with the system `llvm-lib` 18
+fails with `Unknown attribute kind (102)`. Put an LLVM 18 toolchain first on `PATH`.
+
+`CI` builds the same target on every push; see `.github/workflows/bitra.yml`.
+
+## Flashing
+
+The FD is packed into an Android boot image by the device repository's `unixnu bootimg`
+together with `BootShim` and `Resources/DTBs/bitra.dtb`. Flash that image, not the FD alone:
+
+```sh
+fastboot flash boot boot.img
+fastboot reboot
+```
+
+The boot partition is 96 MiB on this board, so every image must stay below that.
 
 ## Credits
 
-[Microsoft](https://github.com/microsoft/) for their [Project Mu](https://microsoft.github.io/mu/) which Powers this Project. <br>
-[WOA-Project](https://github.com/WOA-Project/) for their [mu_andromeda_platforms](https://github.com/WOA-Project/mu_andromeda_platforms/) which is used as Base for this Project. <br>
-[Project Aloha](https://github.com/Project-Aloha/) for their [mu_aloha_platforms](https://github.com/Project-Aloha/mu_aloha_platforms/) which is used as Reference for some SoCs. <br>
-[Open Surface RT](https://openrt.gitbook.io/open-surfacert/) for their Help on Tegra Related Stuff.
-
-[sonic011gamer](https://github.com/sonic011gamer/) and [halal-beef](https://github.com/halal-beef/) for their Amazing Work on Exynos Related Stuff.
+- [Project Silicium](https://github.com/Project-Silicium) for Mu-Silicium and the `bitraPkg`
+  platform this board is built from.
+- [Microsoft](https://github.com/microsoft/) for [Project Mu](https://microsoft.github.io/mu/),
+  which powers the firmware.
+- [WOA-Project](https://github.com/WOA-Project/) and [Project Aloha](https://github.com/Project-Aloha/)
+  for the platform bases some of this code descends from.
+- The UniXNU project for `UniXNUPkg` and `DarwinBootPkg`.
 
 ## License
 
-All code except drivers in `GPLDrivers` & `GPLApplications` & `GPLLibrary` directories are licensed under BSD-2-Clause. <br />
-GPL Drivers are licensed under `GPLv2` or later license.
+BSD-2-Clause-Patent, as upstream. GPL drivers, if any, keep their own license.
